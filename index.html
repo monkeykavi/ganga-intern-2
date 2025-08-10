@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Ganga Map</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css" />
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #E3F2FD 0%, #FFECB3 95%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: #2360a0;
+      color: #fff;
+      padding: 20px 0;
+      text-align: center;
+      font-size: 1.7em;
+      font-weight: 600;
+      letter-spacing: 2px;
+      box-shadow: 0 2px 12px rgba(35,96,160,0.06);
+    }
+    nav {
+      background: #f5f7fc;
+      padding: 7px 0;
+      text-align: center;
+      border-bottom: 2px solid #2360a0;
+    }
+    nav a {
+      color: #2360a0;
+      text-decoration: none;
+      margin: 0 22px;
+      font-weight: 500;
+      font-size: 1.03em;
+      letter-spacing: 1px;
+      transition: color 0.2s;
+    }
+    nav a:hover { color: #b01830; }
+    .container {
+      max-width: 700px;
+      margin: 30px auto 14px auto;
+      background: #ffffffee;
+      border-radius: 20px;
+      box-shadow: 0 9px 36px rgba(0,0,0,0.10);
+      padding: 32px 28px;
+      border-top: 7px solid #2360a0;
+      position: relative;
+      z-index: 2;
+      flex: 1;
+    }
+    h1 {
+      text-align: center;
+      color: #2360a0;
+      margin-bottom: .4em;
+    }
+    .subtitle {
+      text-align: center;
+      color: #444;
+      margin-bottom: 1.5em;
+      font-weight: 500;
+    }
+    #map {
+      width: 100%;
+      height: 420px;
+      border-radius: 14px;
+      box-shadow: 0 3px 24px rgba(0,0,0,0.07);
+      margin-bottom: 20px;
+    }
+    .info-panel {
+      background: #e9f7fc;
+      color: #125531;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 1em;
+      margin-bottom: 14px;
+      border: 1px solid #baf0e6;
+      text-align: center;
+      box-shadow: 0 1px 5px rgba(36,96,160,0.06);
+    }
+    .action-bar {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    button {
+      background: #2360a0;
+      color: #fff;
+      font-size: 1em;
+      border-radius: 7px;
+      padding: 10px 28px;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      box-shadow: 0 2px 8px rgba(35,96,160,0.09);
+    }
+    button:hover {
+      background: #b01830;
+    }
+    .legend {
+      margin-top: 20px;
+      color: #444;
+      font-size: 0.98em;
+      text-align: center;
+    }
+    footer {
+      background: #2360a0;
+      color: #fff;
+      text-align: center;
+      padding: 15px 0;
+      font-size: 0.95em;
+      margin-top: 20px;
+    }
+    @media (max-width:700px){
+      .container{padding:18px 2vw;}
+      #map{height:320px;}
+      nav{font-size: 0.98em;}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span>🗺 Ganga Map Explorer</span>
+  </header>
+  <nav>
+    <a href="#">Home</a>
+    <a href="#">Routes</a>
+    <a href="#">Landmarks</a>
+    <a href="#">Help</a>
+    <a href="#">Contact</a>
+  </nav>
+  <div class="container">
+    <h1>🗺 Ganga Route Explorer</h1>
+    <div class="subtitle"><strong>Click Starting Point & Destination → Discover Your Path!</strong></div>
+    <div class="info-panel" id="infoPanel">
+      <span id="stepMsg">Select your <b>starting point</b> by clicking on the map.</span>
+      <span id="coords" style="display:block; font-size:0.93em; color:#22815a; margin-top:7px"></span>
+    </div>
+    <div id="map"></div>
+    <div class="action-bar">
+      <button id="resetBtn">Reset Selection</button>
+      <button id="themeBtn">Toggle Theme</button>
+    </div>
+    <div class="legend">
+      <span style="color:#2360a0;">●</span> Start &nbsp;
+      <span style="color:#b01830;">●</span> End &nbsp;
+      <span style="color:#1667b1;">―</span> Route Path
+    </div>
+  </div>
+  <footer>
+    © 2025 Ganga Map | Powered by Leaflet & OpenStreetMap
+  </footer>
+  
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <!-- Routing Machine Plugin -->
+  <script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.min.js"></script>
+
+  <script>
+    // Default center for demonstration; replace with Ganga region coordinates if needed
+    const defaultCenter = [25.4382, 81.8333]; // Allahabad, Ganga region
+    var isDark = false;
+    var map = L.map('map').setView(defaultCenter, 12);
+
+    // Layer options
+    var tileLight = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    var tileDark = L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19, attribution: '© OpenStreetMap contributors'
+    });
+
+    let startMarker = null, endMarker = null, routeControl = null;
+    let state = 'start';
+
+    function setMsg(txt) {
+      document.getElementById('stepMsg').innerHTML = txt;
+    }
+    function setCoords(latlng) {
+      document.getElementById('coords').innerHTML = 'Lat: ' + latlng.lat.toFixed(5) + ', Lng: ' + latlng.lng.toFixed(5);
+    }
+
+    map.on('mousemove', function(e){
+      setCoords(e.latlng);
+    });
+    map.on('mouseout', function(){
+      document.getElementById('coords').innerHTML = '';
+    });
+
+    map.on('click', function(e) {
+      setCoords(e.latlng);
+      if (state === 'start') {
+        if (startMarker) map.removeLayer(startMarker);
+        startMarker = L.marker(e.latlng, {icon: L.icon({
+          iconUrl: 'https://cdn-icons-png.flaticon.com/512/876/876814.png',
+          iconSize: [30, 30], iconAnchor: [15, 29]
+        })}).addTo(map).bindPopup("Start").openPopup();
+        setMsg('Now select your <b>destination point</b> by clicking on the map.');
+        state = 'end';
+      } else if (state === 'end') {
+        if (endMarker) map.removeLayer(endMarker);
+        endMarker = L.marker(e.latlng, {icon: L.icon({
+          iconUrl: 'https://cdn-icons-png.flaticon.com/512/684/684908.png',
+          iconSize: [30, 30], iconAnchor: [15, 29]
+        })}).addTo(map).bindPopup("End").openPopup();
+        setMsg("Calculating route...");
+        state = 'done';
+        drawRoute();
+      }
+    });
+
+    function drawRoute() {
+      if (routeControl) { map.removeControl(routeControl); routeControl = null; }
+      if (!startMarker || !endMarker) return;
+      routeControl = L.Routing.control({
+        waypoints: [startMarker.getLatLng(), endMarker.getLatLng()],
+        lineOptions: {styles: [{color: '#1667b1', weight:5, opacity: 0.85}]},
+        addWaypoints: false, draggableWaypoints: false, fitSelectedRoutes: true, routeWhileDragging: false, show: false
+      }).addTo(map);
+      setMsg('<b>Route found!</b> 🚗 Drag or reset to try another route.');
+    }
+
+    document.getElementById('resetBtn').onclick = function() {
+      if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
+      if (endMarker) { map.removeLayer(endMarker); endMarker = null; }
+      if (routeControl) { map.removeControl(routeControl); routeControl = null; }
+      state = 'start';
+      setMsg('Select your <b>starting point</b> by clicking on the map.');
+      document.getElementById('coords').innerHTML = '';
+    };
+
+    document.getElementById('themeBtn').onclick = function() {
+      if(isDark){ tileLight.addTo(map); map.removeLayer(tileDark); isDark=false; }
+      else { tileDark.addTo(map); map.removeLayer(tileLight); isDark=true; }
+    };
+  </script>
+</body>
+</html>
